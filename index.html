@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Jahrgangs-Ranking</title>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      max-width: 600px;
+      margin: auto;
+      padding: 20px;
+      background: #f0f4f8;
+      color: #333;
+    }
+    .card {
+      background: #fff;
+      padding: 25px;
+      margin: 20px 0;
+      border-radius: 15px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+      transition: transform 0.2s;
+    }
+    .card:hover { transform: scale(1.02); }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      background: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #0056b3; }
+    .progress {
+      margin-bottom: 15px;
+      font-weight: bold;
+      text-align: right;
+    }
+    h2 { text-align: center; }
+  </style>
+</head>
+<body>
+  <h2>Jahrgangs-Ranking</h2>
+  <div class="card">
+    <div class="progress" id="progress">Frage 1 von 29</div>
+    <div id="questionBox" class="question"></div>
+    <div id="inputs"></div>
+    <button onclick="nextQuestion()">Weiter</button>
+  </div>
+
+  <script>
+    // 🔹 Firebase Config einfügen
+    const firebaseConfig = {
+      apiKey: "DEIN-API-KEY",
+      authDomain: "DEIN-PROJEKT.firebaseapp.com",
+      databaseURL: "https://schulerranking-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "DEIN-PROJEKT",
+      storageBucket: "DEIN-PROJEKT.appspot.com",
+      messagingSenderId: "SENDER-ID",
+      appId: "APP-ID"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // 🔹 Fragen definieren (count=1 für 1 Name, count=2 für 2 Namen)
+    const questions = [
+      { text: "Wer ist der lustigste Schüler?", count: 1 },
+      { text: "Wer ist der sportlichste Schüler?", count: 1 },
+      { text: "Welche 2 Schüler sind die besten Freunde?", count: 2 },
+      { text: "Wer ist der kreativste Schüler?", count: 1 },
+      { text: "Welche 2 Schüler sind am hilfsbereitesten?", count: 2 },
+      { text: "Wer pennt immer im Unterricht?", count: 1 },
+      { text: "Wer kommt immer zu spät?", count: 1 },
+      { text: "Das geheime Paar des Jahrgangs?", count: 2 },
+      { text: "Wer hat immer die besten Snacks?", count: 1 },
+      { text: "Wer kann am besten singen oder rappen?", count: 1 },
+      { text: "Wer ist am höflichsten / freundlichsten?", count: 1 },
+      { text: "Wer ist heimlich ein kleiner Gamer?", count: 1 },
+      { text: "Welche 2 Schüler könnten einen eigenen YouTube-Kanal starten?", count: 2 },
+      { text: "Bestes Duo 1?", count: 2 },
+      { text: "Bestes Duo 2?", count: 2 },
+      { text: "Wer ist der chilligste?", count: 1 },
+      { text: "Wer wird als erster Vater/Mutter?", count: 1 },
+      { text: "Welche 2 Schüler bringen die besten Vibes in den Jahrgang?", count: 2 },
+      { text: "Wer fängt immer mit Lehrern Stress an?", count: 1 },
+      { text: "Wer hat den besten TikTok-Content?", count: 1 },
+      { text: "Wer ist am meisten am Handy?", count: 1 },
+      { text: "Wer vergisst am häufigsten WOPL abzugeben?", count: 1 },
+      { text: "Wer hat den besten Style / die coolste Frisur?", count: 1 },
+      { text: "Welche 2 Schüler würden im Escape Room am schnellsten entkommen?", count: 2 },
+      { text: "Wer bringt immer gute Laune mit?", count: 1 },
+      { text: "Welche 2 Schüler sind immer online zusammen?", count: 2 },
+      { text: "Wer ist der beste Gooner (für Lucien)?", count: 1 },
+      { text: "Wer ist der ruhigste Schüler?", count: 1 },
+      { text: "Wer postet die meisten Selfies?", count: 1 },
+      { text: "Wer kann am besten nachahmen / imitieren?", count: 1 },
+      { text: "Wer ist der größte Serien-/Netflix-Junkie?", count: 1 }
+    ];
+
+    let current = 0;
+
+    function loadQuestion() {
+      if(current < questions.length){
+        document.getElementById("questionBox").innerText = questions[current].text;
+        document.getElementById("progress").innerText = `Frage ${current+1} von ${questions.length}`;
+        let inputs = "";
+        for (let i = 0; i < questions[current].count; i++) {
+          inputs += `<input id="name${i}" placeholder="Name ${i+1}">`;
+        }
+        document.getElementById("inputs").innerHTML = inputs;
+      } else {
+        document.body.innerHTML = "<h2>Danke fürs Mitmachen!</h2><p>Die Ergebnisse werden bald angezeigt.</p>";
+      }
+    }
+
+    function nextQuestion() {
+      const q = questions[current];
+      let valid = false;
+      for (let i = 0; i < q.count; i++) {
+        const name = document.getElementById("name"+i).value.trim();
+        if(name){
+          db.ref("answers/schueler/"+current).push(name);
+          valid = true;
+        }
+      }
+      if(!valid){
+        alert("Bitte mindestens einen Namen eingeben!");
+        return;
+      }
+      current++;
+      loadQuestion();
+    }
+
+    loadQuestion();
+  </script>
+</body>
+</html>
